@@ -525,10 +525,12 @@ final class AppEnvironment: ObservableObject {
     }
 
     func signInWithGoogle() {
-        guard !auth.isSignedIn else { return }
+        guard !auth.isSignedIn && !auth.isSigningIn else { return }
         Task {
             do {
                 try await auth.signIn()
+            } catch AuthError.cancelled {
+                // The user closed the Google window — not an error worth a toast.
             } catch {
                 await MainActor.run {
                     showToast("Masuk Google gagal: \(error.localizedDescription)", kind: "error", duration: 5)

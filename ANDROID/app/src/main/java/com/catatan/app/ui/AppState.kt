@@ -3,6 +3,7 @@ package com.catatan.app.ui
 import android.content.Context
 import android.content.Intent
 import androidx.activity.result.ActivityResultLauncher
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -113,6 +114,9 @@ class AppState(
 
     /** Activity dipakai Credential Manager untuk menampilkan pemilih akun. */
     var activity: Context? = null
+
+    /** Cegah pemilih akun Google terbuka dua kali karena ketukan ganda. */
+    private var signInInProgress = false
 
     init {
         // Perubahan status login -> pindah scope penyimpanan.
@@ -555,10 +559,19 @@ class AppState(
             showToast("Tidak dapat membuka pemilih akun", "error")
             return
         }
-        if (authManager.isSignedIn) return
+        if (authManager.isSignedIn || signInInProgress) return
+        signInInProgress = true
         scope.launch {
-            runCatching { authManager.signIn(activity) }
-                .onFailure { showToast("Masuk Google gagal: ${it.message}", "error", 5000) }
+            try {
+                runCatching { authManager.signIn(activity) }
+                    .onFailure { error ->
+                        // User dismissed the account picker — no error toast needed.
+                        if (error is GetCredentialCancellationException) return@onFailure
+                        showToast("Masuk Google gagal: ${error.message}", "error", 5000)
+                    }
+            } finally {
+                signInInProgress = false
+            }
         }
     }
 

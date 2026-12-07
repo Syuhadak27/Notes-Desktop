@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG="${CONFIG:-Release}"
 APP="$ROOT/build/DerivedData/Build/Products/$CONFIG/MyNote.app"
 OUT="$ROOT/artifacts"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.1.0}"
 
 fail() { echo "error: $*" >&2; exit 1; }
 

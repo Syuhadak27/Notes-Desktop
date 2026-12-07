@@ -44,6 +44,6 @@
 	<key>FirebaseAPIKey</key>
 	<string></string>
 	<key>FirebaseDatabaseURL</key>
-	<string>https://mynotes-30b82-default-rtdb.firebaseio.com</string>
+	<string>https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app</string>
 </dict>
 </plist>

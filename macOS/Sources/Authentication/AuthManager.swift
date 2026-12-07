@@ -26,7 +26,7 @@ struct AuthConfiguration {
     var googleClientID: String = ""
     var googleClientSecret: String = ""
     var firebaseAPIKey: String = ""
-    var firebaseDatabaseURL: String = "https://mynotes-30b82-default-rtdb.firebaseio.com"
+    var firebaseDatabaseURL: String = "https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app"
 
     var isConfigured: Bool {
         !googleClientID.isEmpty && !firebaseAPIKey.isEmpty
@@ -42,7 +42,7 @@ struct AuthConfiguration {
             googleClientSecret: value("GoogleOAuthClientSecret"),
             firebaseAPIKey: value("FirebaseAPIKey"),
             firebaseDatabaseURL: value("FirebaseDatabaseURL").isEmpty
-                ? "https://mynotes-30b82-default-rtdb.firebaseio.com"
+                ? "https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app"
                 : value("FirebaseDatabaseURL")
         )
     }

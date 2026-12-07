@@ -11,7 +11,7 @@ public struct MyNoteApp: App {
         let configuration = AuthConfiguration.load()
         let auth = AuthManager(configuration: configuration)
         let databaseURL = URL(string: configuration.firebaseDatabaseURL)
-            ?? URL(string: "https://mynotes-30b82-default-rtdb.firebaseio.com")!
+            ?? URL(string: "https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app")!
         let sync = SyncManager(repo: repo, auth: auth, databaseURL: databaseURL)
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MyNote", isDirectory: true)

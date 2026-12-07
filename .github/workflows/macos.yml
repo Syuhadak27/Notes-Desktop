@@ -20,13 +20,33 @@ jobs:
           swift --version
 
       - name: Run unit tests (Swift package)
+        id: tests
         working-directory: macOS
-        run: swift test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee ../swift-test.log
+
+      - name: Report Swift test errors as annotations
+        if: failure() && steps.tests.outcome == 'failure'
+        run: |
+          grep -E "(error:|XCTAssert|XCTFail|failed|Fatal error|Test Suite)" swift-test.log \
+            | head -100 | while IFS= read -r line; do echo "::error::${line}"; done || true
+          echo "--- last 40 lines ---"
+          tail -40 swift-test.log | while IFS= read -r line; do echo "::error::${line}"; done || true
 
       - name: Build macOS app
+        id: build
         run: |
+          set -o pipefail
           chmod +x scripts/*.sh
-          ./scripts/build-macos.sh
+          ./scripts/build-macos.sh 2>&1 | tee xcodebuild.log
+
+      - name: Report Xcode errors as annotations
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          grep -E "error:" xcodebuild.log | head -100 | while IFS= read -r line; do echo "::error::${line}"; done || true
+          echo "--- last 40 lines ---"
+          tail -40 xcodebuild.log | while IFS= read -r line; do echo "::error::${line}"; done || true
 
       - name: Package application
         run: ./scripts/package-macos.sh

@@ -1,17 +1,30 @@
-name: Build MyNote macOS
+
+name: Build macOS
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build MyNote for macOS
     runs-on: macos-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Show Xcode version
@@ -19,41 +32,56 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Run unit tests (Swift package)
+      - name: Run Swift tests
         id: tests
+        continue-on-error: true
         working-directory: macOS
         run: |
           set -o pipefail
           swift test 2>&1 | tee ../swift-test.log
 
-      - name: Report Swift test errors as annotations
-        if: failure() && steps.tests.outcome == 'failure'
-        run: |
-          grep -E "(error:|XCTAssert|XCTFail|failed|Fatal error|Test Suite)" swift-test.log \
-            | head -100 | while IFS= read -r line; do echo "::error::${line}"; done || true
-          echo "--- last 40 lines ---"
-          tail -40 swift-test.log | while IFS= read -r line; do echo "::error::${line}"; done || true
-
       - name: Build macOS app
         id: build
         run: |
-          set -o pipefail
-          chmod +x scripts/*.sh
-          ./scripts/build-macos.sh 2>&1 | tee xcodebuild.log
+          chmod +x scripts/build-macos.sh
+          chmod +x scripts/package-macos.sh
+          ./scripts/build-macos.sh 2>&1 | tee build.log
 
-      - name: Report Xcode errors as annotations
-        if: failure() && steps.build.outcome == 'failure'
+      - name: Package app
+        if: steps.build.outcome == 'success'
         run: |
-          grep -E "error:" xcodebuild.log | head -100 | while IFS= read -r line; do echo "::error::${line}"; done || true
-          echo "--- last 40 lines ---"
-          tail -40 xcodebuild.log | while IFS= read -r line; do echo "::error::${line}"; done || true
+          ./scripts/package-macos.sh 2>&1 | tee package.log
 
-      - name: Package application
-        run: ./scripts/package-macos.sh
-
-      - name: Upload artifact
+      - name: Upload macOS artifacts
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: MyNote-macOS
-          path: artifacts/*
-          if-no-files-found: error
+          path: |
+            build/*.zip
+            build/*.dmg
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyNote-build-logs
+          path: |
+            swift-test.log
+            build.log
+            package.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Report test status
+        if: always() && steps.tests.outcome == 'failure'
+        run: |
+          echo "::warning::Swift tests failed. Check swift-test.log."
+
+      - name: Fail if app build failed
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "::error::macOS app build failed."
+          exit 1

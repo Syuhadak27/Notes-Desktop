@@ -156,17 +156,18 @@ enum HtmlCodec {
         let flow = Flow()
         let align = alignOf(el)
         var emitted = false
+        var pending: [Block] = []
 
         func onMedia(_ child: HTMLNode) {
             if flow.hasText {
                 let (t, m) = flow.take()
-                out.append(Block.paragraph(text: t, marks: m, align: align))
+                pending.append(Block.paragraph(text: t, marks: m, align: align))
                 emitted = true
             }
             let block: Block? = (child.tag ?? "").lowercased() == "img"
                 ? imageBlock(child) : audioBlock(child)
             if let block = block {
-                out.append(block)
+                pending.append(block)
                 emitted = true
             }
         }
@@ -174,6 +175,8 @@ enum HtmlCodec {
         for child in el.children {
             walk(child, Style(), flow, onMedia)
         }
+
+        out.append(contentsOf: pending)
 
         if flow.hasText {
             let (t, m) = flow.take()

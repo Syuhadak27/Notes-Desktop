@@ -11,7 +11,7 @@ Updated after each phase.
 | Parity document | ✅ `docs/ANDROID_MACOS_PARITY.md` |
 | macOS app (Swift/SwiftUI/AppKit) | ✅ Implemented in `macOS/` |
 | Local build (this machine) | ⚠️ Tidak bisa — mesin ini hanya punya Command Line Tools, bukan Xcode. Validasi build dilakukan di GitHub Actions. |
-| GitHub Actions build | ⏳ Menunggu run pertama di repo Notes-Desktop |
+| GitHub Actions build | ⏳ CI macOS dijalankan ulang setelah workflow Android dihapus dari repo desktop |
 | Ventura compatibility | Target deployment 13.0; pengujian runtime Ventura belum dilakukan |
 
 ## Phase log

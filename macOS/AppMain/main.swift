@@ -1,0 +1,3 @@
+import MyNoteKit
+
+MyNoteApp.main()

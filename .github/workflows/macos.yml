@@ -1,0 +1,39 @@
+name: Build MyNote macOS
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Run unit tests (Swift package)
+        working-directory: macOS
+        run: swift test
+
+      - name: Build macOS app
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/build-macos.sh
+
+      - name: Package application
+        run: ./scripts/package-macos.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyNote-macOS
+          path: artifacts/*
+          if-no-files-found: error

@@ -1,0 +1,51 @@
+{
+  "notes": [
+    {
+      "id": "n1",
+      "title": "Catatan perangkat",
+      "content": "<p>Halo dari Android</p><ul class=\"checklist\"><li class=\"check-item\"><input type=\"checkbox\">Tugas</li></ul>",
+      "plainText": "Halo dari Android\n☐ Tugas",
+      "categoryId": "c1",
+      "tags": ["android"],
+      "color": null,
+      "paper": "dots",
+      "font": "mono",
+      "isPinned": false,
+      "isFavorite": true,
+      "isArchived": false,
+      "isDeleted": false,
+      "isLocked": false,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000,
+      "deletedAt": null,
+      "revAt": 0,
+      "wordCount": 4
+    }
+  ],
+  "categories": [
+    { "id": "c1", "name": "Ponsel", "color": "#5b7cfa", "icon": "folder", "createdAt": 1760000000000, "updatedAt": 1760000000000 }
+  ],
+  "revisions": [],
+  "settings": {
+    "theme": "system",
+    "accent": "#5b7cfa",
+    "viewMode": "list",
+    "sortBy": "updatedAt",
+    "groupByDate": true,
+    "fontSize": 17,
+    "editorFont": "sans",
+    "haptics": true,
+    "confirmDelete": true,
+    "swipeActions": true,
+    "autoPurgeTrash": true,
+    "moveChecked": false,
+    "spellcheck": true,
+    "enterCreatesBlock": false,
+    "lastBackupAt": 0,
+    "recentSearches": [],
+    "settingsUpdatedAt": 0
+  },
+  "tombstones": [
+    { "id": "gone-note", "kind": "note", "deletedAt": 1760000000000 }
+  ]
+}

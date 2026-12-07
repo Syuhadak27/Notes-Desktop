@@ -29,3 +29,10 @@ _*.js
 -*.js
 
 .wranglerignore
+
+# macOS
+.build/
+.swiftpm/
+artifacts/
+xcuserdata/
+*.xcuserstate

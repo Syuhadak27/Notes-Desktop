@@ -1,0 +1,93 @@
+{
+  "app": "Catatan Premium",
+  "version": 2,
+  "appVersion": "2.0.0",
+  "exportedAt": "2026-01-15T08:30:00Z",
+  "counts": { "notes": 2, "categories": 1, "revisions": 1, "settings": 17 },
+  "data": {
+    "notes": [
+      {
+        "id": "n1",
+        "title": "Belanja mingguan",
+        "content": "<p>Susu &amp; roti</p><ul class=\"checklist\"><li class=\"check-item is-done\"><input type=\"checkbox\" checked>Beli susu</li><li class=\"check-item\"><input type=\"checkbox\">Roti</li></ul><h2 style=\"text-align:center\">Catatan</h2><blockquote>Penting sekali</blockquote><pre><code>kode &lt;1&gt;</code></pre><hr><img class=\"note-image\" src=\"https://example.com/foto.png\" alt=\"Foto\" style=\"max-width:100%;width:60%\"><audio controls preload=\"metadata\" src=\"https://example.com/a.m4a\"></audio><table class=\"note-table\"><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>",
+        "plainText": "Susu & roti\n☑ Beli susu\n☐ Roti\nCatatan\nPenting sekali\nkode <1>\n---\n[Gambar]\n[Rekaman audio]\nA\tB\n1\t2",
+        "categoryId": "c1",
+        "tags": ["belanja", "#rutin"],
+        "color": "#fde68a",
+        "paper": "lines",
+        "font": "serif",
+        "isPinned": true,
+        "isFavorite": true,
+        "isArchived": false,
+        "isDeleted": false,
+        "isLocked": false,
+        "createdAt": 1760000000000,
+        "updatedAt": 1760100000000,
+        "deletedAt": null,
+        "revAt": 1760100000000,
+        "wordCount": 9
+      },
+      {
+        "id": "n2",
+        "title": "Catatan lama",
+        "content": "<p>Isi lama</p>",
+        "plainText": "Isi lama",
+        "categoryId": null,
+        "tags": [],
+        "color": null,
+        "paper": "blank",
+        "font": null,
+        "isPinned": false,
+        "isFavorite": false,
+        "isArchived": false,
+        "isDeleted": true,
+        "isLocked": false,
+        "createdAt": 1750000000000,
+        "updatedAt": 1751000000000,
+        "deletedAt": 1752000000000,
+        "revAt": 0,
+        "wordCount": 2
+      }
+    ],
+    "categories": [
+      {
+        "id": "c1",
+        "name": "Belanja",
+        "color": "#10b981",
+        "icon": "notes",
+        "createdAt": 1750000000000,
+        "updatedAt": 1750000000000
+      }
+    ],
+    "settings": [
+      { "key": "theme", "value": "dark" },
+      { "key": "accent", "value": "#8b5cf6" },
+      { "key": "viewMode", "value": "grid" },
+      { "key": "sortBy", "value": "title" },
+      { "key": "groupByDate", "value": false },
+      { "key": "fontSize", "value": 19 },
+      { "key": "editorFont", "value": "serif" },
+      { "key": "haptics", "value": true },
+      { "key": "confirmDelete", "value": false },
+      { "key": "swipeActions", "value": true },
+      { "key": "autoPurgeTrash", "value": true },
+      { "key": "moveChecked", "value": true },
+      { "key": "spellcheck", "value": true },
+      { "key": "enterCreatesBlock", "value": true },
+      { "key": "lastBackupAt", "value": 1760100000000 },
+      { "key": "settingsUpdatedAt", "value": 1760100000000 },
+      { "key": "recentSearches", "value": ["susu", "#rutin"] }
+    ],
+    "revisions": [
+      {
+        "id": "r1",
+        "noteId": "n1",
+        "title": "Belanja",
+        "content": "<p>Susu</p>",
+        "plainText": "Susu",
+        "wordCount": 1,
+        "createdAt": 1760050000000
+      }
+    ]
+  }
+}

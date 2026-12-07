@@ -57,7 +57,7 @@ func highlighted(_ text: String, query: String, color: Color) -> AttributedStrin
         .filter { $0.count > 1 && !$0.contains(":") && !$0.hasPrefix("#") }
     guard !words.isEmpty else { return AttributedString(text) }
     let ns = text as NSString
-    let lower = ns.lowercased() as NSString
+    let lower = text.lowercased() as NSString
     var found: [NSRange] = []
     for word in words {
         let lw = word.lowercased()

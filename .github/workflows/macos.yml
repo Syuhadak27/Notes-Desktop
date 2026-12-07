@@ -42,6 +42,27 @@ jobs:
           set -o pipefail
           swift test 2>&1 | tee ../swift-test.log
 
+      - name: Configure auth credentials
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+        run: |
+          PLIST="macOS/Resources/Info.plist"
+          set_value() {
+            if [ -n "$2" ]; then
+              /usr/libexec/PlistBuddy -c "Set :$1 $2" "$PLIST"
+              echo "$1: diisi dari CI"
+            else
+              echo "$1: kosong, dilewati"
+            fi
+          }
+          set_value GoogleOAuthClientID "$GOOGLE_OAUTH_CLIENT_ID"
+          set_value GoogleOAuthClientSecret "$GOOGLE_OAUTH_CLIENT_SECRET"
+          set_value FirebaseAPIKey "$FIREBASE_API_KEY"
+          set_value FirebaseDatabaseURL "$FIREBASE_DATABASE_URL"
+
       - name: Build macOS app
         id: build
         run: |

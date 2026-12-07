@@ -42,7 +42,7 @@ struct RichTextBlockView: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.textContainerInset = NSSize(width: 0, height: 2)
         textView.textContainer?.widthTracksTextView = true
-        textView.textContainer?.containerSize = NSSize(width: 0, height: .greatestFiniteMagnitude)
+        textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
@@ -75,7 +75,7 @@ struct RichTextBlockView: NSViewRepresentable {
         let inset = textView.textContainerInset.width * 2
         let target = max(1, width - inset)
         if textView.textContainer?.containerSize.width != target {
-            textView.textContainer?.containerSize = NSSize(width: target, height: .greatestFiniteMagnitude)
+            textView.textContainer?.containerSize = NSSize(width: target, height: CGFloat.greatestFiniteMagnitude)
         }
     }
 

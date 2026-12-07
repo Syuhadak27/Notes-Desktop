@@ -133,10 +133,7 @@ enum HtmlCodec {
             out.append(Block.code(text: el.textValue.trimmingCharacters(in: .whitespacesAndNewlines)))
         case tag == "li":
             parseContent(el, into: &out) { text, marks in Block.paragraph(text: text, marks: marks) }
-        case containerTags.contains(tag) && el.elementChildren().contains(where: {
-            let t = ($0.tag ?? "").lowercased()
-            return blockTags.contains(t) || ["img", "audio", "li"].contains(t)
-        }):
+        case containerTags.contains(tag) && hasBlockChildren(el):
             parseChildren(el, into: &out)
         case tag == "td" || tag == "th":
             parseContent(el, into: &out) { text, marks in Block.paragraph(text: text, marks: marks) }
@@ -144,6 +141,13 @@ enum HtmlCodec {
             parseContent(el, into: &out) { text, marks in
                 Block.paragraph(text: text, marks: marks, align: alignOf(el))
             }
+        }
+    }
+
+    private static func hasBlockChildren(_ el: HTMLNode) -> Bool {
+        el.elementChildren().contains { child in
+            let t = (child.tag ?? "").lowercased()
+            return blockTags.contains(t) || ["img", "audio", "li"].contains(t)
         }
     }
 
@@ -420,14 +424,18 @@ enum HtmlCodec {
     /// Compose text + style marks into inline HTML.
     static func inline(_ text: String, _ marks: [Mark]) -> String {
         let chars = Array(text)
-        let valid = marks
-            .filter { $0.end > $0.start && $0.start >= 0 && $0.start <= chars.count }
-            .map { m -> Mark in
-                var m = m
-                m.end = min(m.end, chars.count)
-                return m
-            }
-            .sorted { a, b in a.start == b.start ? a.end > b.end : a.start < b.start }
+        var valid: [Mark] = []
+        for original in marks {
+            guard original.end > original.start, original.start >= 0,
+                  original.start <= chars.count else { continue }
+            var m = original
+            m.end = min(m.end, chars.count)
+            valid.append(m)
+        }
+        valid.sort { a, b in
+            if a.start == b.start { return a.end > b.end }
+            return a.start < b.start
+        }
         if valid.isEmpty {
             return escape(text).replacingOccurrences(of: "\n", with: "<br>")
         }

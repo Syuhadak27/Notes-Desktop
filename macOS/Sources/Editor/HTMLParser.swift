@@ -85,7 +85,8 @@ enum HTMLParser {
     }
 
     static func parseFragment(_ html: String) -> HTMLNode {
-        let root = Builder(tag: "#root", attrs: [:])        var stack: [Builder] = []
+        let root = Builder(tag: "#root", attrs: [:])
+        var stack: [Builder] = []
 
         func append(_ node: HTMLNode) {
             if let top = stack.last { top.children.append(node) } else { root.children.append(node) }

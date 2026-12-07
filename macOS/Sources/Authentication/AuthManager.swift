@@ -124,7 +124,7 @@ final class AuthManager: NSObject, ObservableObject {
     @MainActor
     func signIn() async throws {
         guard configuration.isConfigured else { throw AuthError.notConfigured }
-        guard PresentationAnchorHolder.shared.window != nil else {
+        guard PresentationAnchorHolder.shared.resolved != nil else {
             throw AuthError.message("Jendela aplikasi tidak tersedia")
         }
 
@@ -355,9 +355,9 @@ final class AuthManager: NSObject, ObservableObject {
 
 extension AuthManager: ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        // signIn() verifies the anchor exists before starting, and the session
-        // calls this on the main thread; the property is set when RootView appears.
-        PresentationAnchorHolder.shared.window!
+        // signIn() verifies an anchor exists before starting, and the session
+        // calls this on the main thread; WindowAccessor keeps the holder set.
+        PresentationAnchorHolder.shared.resolved ?? NSWindow()
     }
 }
 

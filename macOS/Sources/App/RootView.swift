@@ -7,7 +7,27 @@ import AppKit
 
 final class PresentationAnchorHolder {
     static let shared = PresentationAnchorHolder()
-    var window: NSWindow?
+    weak var window: NSWindow?
+
+    /// Window to anchor OAuth sheets on: the captured host window when
+    /// available, otherwise whatever AppKit reports as active.
+    var resolved: NSWindow? {
+        window ?? NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible })
+    }
+}
+
+/// Captures the NSWindow hosting this SwiftUI hierarchy. `onAppear` runs
+/// before SwiftUI registers the window in NSApp, so it can be nil there.
+private struct WindowAccessor: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { PresentationAnchorHolder.shared.window = view.window }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { PresentationAnchorHolder.shared.window = nsView.window }
+    }
 }
 
 struct RootView: View {
@@ -23,9 +43,7 @@ struct RootView: View {
                 .frame(minWidth: 560, minHeight: 460)
         }
         .frame(minWidth: 860, minHeight: 560)
-        .onAppear {
-            PresentationAnchorHolder.shared.window = NSApp.keyWindow ?? NSApp.windows.first
-        }
+        .background(WindowAccessor())
         .sheet(item: $env.modal) { modal in
             ModalHost(env: env, modal: modal)
                 .environment(\.catatan, c)

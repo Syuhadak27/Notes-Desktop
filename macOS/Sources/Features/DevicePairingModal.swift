@@ -156,7 +156,7 @@ struct DevicePairingModal: View {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            errorText = "Gagal membuat kode pairing: \(error.localizedDescription) Periksa koneksi internet dan rules RTDB untuk node \"pairing\" (docs/FIREBASE_CONFIG_MACOS.md)."
+            errorText = "\(error.localizedDescription) Periksa koneksi internet dan rules RTDB untuk node \"pairing\" (docs/FIREBASE_CONFIG_MACOS.md)."
         }
     }
 

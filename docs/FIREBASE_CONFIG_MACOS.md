@@ -84,9 +84,17 @@ In Firebase Console:
 The `pairing` node is intentionally open: the 43-char random code in the QR is
 the capability (like a password-reset link), each node lives 5 minutes and is
 deleted after one use, and the `googleIdToken` field can only be written by a
-signed-in user. **You must publish these updated rules in the Firebase Console
-for pairing to work** — code changes alone cannot deploy rules. Without them,
-macOS shows "database menolak akses (401/403)" when creating a pairing code.
+signed-in user. **You must publish these updated rules for pairing to work** —
+code changes alone cannot deploy rules. Without them, macOS shows
+"database menolak akses (401)" when creating a pairing code. Publishing needs
+your Google login (no tool here has it), either way:
+
+- **Firebase Console (fastest):** Realtime Database → Rules → replace the whole
+  rules JSON with the block above (keep the `users` node! publishing replaces
+  *all* rules) → Publish.
+- **Firebase CLI:** the repo root now has `firebase.json`, `database.rules.json`
+  (same rules as above), and `.firebaserc` (project `mynotes-30b82`), so after a
+  one-time `firebase login` it is just `firebase deploy --only database`.
 
 Without these values the app still runs fully in local mode; the account section
 says that sign-in is not configured and never fakes a login.

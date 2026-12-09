@@ -43,6 +43,8 @@ struct ModalHost: View {
             UpdateInfoModal(env: env)
         case .loginMerge(let uid, let localCount):
             LoginMergeModal(env: env, uid: uid, localCount: localCount)
+        case .devicePairing:
+            DevicePairingModal(env: env)
         }
     }
 }

@@ -42,7 +42,7 @@
 	<key>GoogleOAuthClientSecret</key>
 	<string></string>
 	<key>FirebaseAPIKey</key>
-	<string></string>
+	<string>AIzaSyByqm3h5oGDxc1Rt_IDxLygqL2rWROmt_k</string>
 	<key>FirebaseDatabaseURL</key>
 	<string>https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app</string>
 </dict>

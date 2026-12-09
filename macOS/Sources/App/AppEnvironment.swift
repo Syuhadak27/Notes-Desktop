@@ -64,6 +64,7 @@ enum Modal: Identifiable {
     case importMode(summary: BackupSummary, fileName: String)
     case updateInfo
     case loginMerge(uid: String, localCount: Int)
+    case devicePairing
 
     var id: String {
         switch self {
@@ -83,6 +84,7 @@ enum Modal: Identifiable {
         case .importMode(let summary, _): return "import-\(summary.exportedAt)-\(summary.total)"
         case .updateInfo: return "updateInfo"
         case .loginMerge(let uid, _): return "loginMerge-\(uid)"
+        case .devicePairing: return "devicePairing"
         }
     }
 }
@@ -522,6 +524,16 @@ final class AppEnvironment: ObservableObject {
                 showToast("Sinkronisasi gagal: \(error.localizedDescription)", kind: "error", duration: 5)
             }
         }
+    }
+
+    /// Buka QR pairing: HP Android yang sudah masuk Google mengonfirmasi.
+    func startDevicePairing() {
+        guard !auth.isSignedIn else { return }
+        guard auth.isPairingConfigured else {
+            showToast("Pairing belum dikonfigurasi: isi FirebaseAPIKey dan FirebaseDatabaseURL (lihat docs/FIREBASE_CONFIG_MACOS.md).", kind: "error", duration: 5)
+            return
+        }
+        openModal(.devicePairing)
     }
 
     func signInWithGoogle() {

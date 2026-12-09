@@ -125,15 +125,18 @@ struct SettingsView: View {
                               checked: env.autoSync) { env.updateAutoSync($0) }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Masuk dengan Google untuk menyinkronkan catatan antarperangkat. Tanpa akun pun aplikasi tetap bisa dipakai penuh.")
+                        Text("Pindai QR dari browser HP untuk masuk Google dan menyinkronkan catatan antarperangkat. Tanpa akun pun aplikasi tetap bisa dipakai penuh.")
                             .font(.system(size: 10.5)).foregroundStyle(c.text3)
                             .fixedSize(horizontal: false, vertical: true)
-                        AppButton(text: "Masuk dengan Google", type: .primary, icon: "person",
-                                  block: true) { env.signInWithGoogle() }
-                        if !env.auth.isConfigured {
-                            Text("Belum dikonfigurasi: isi GoogleOAuthClientID dan FirebaseAPIKey di Info.plist (lihat docs/FIREBASE_CONFIG_MACOS.md).")
+                        AppButton(text: "Hubungkan dengan HP", type: .primary, icon: "qrcode",
+                                  block: true) { env.startDevicePairing() }
+                        if !env.auth.isPairingConfigured {
+                            Text("Pairing belum dikonfigurasi: isi FirebaseAPIKey dan FirebaseDatabaseURL di Info.plist (lihat docs/FIREBASE_CONFIG_MACOS.md).")
                                 .font(.system(size: 9.5)).foregroundStyle(c.text3)
                                 .fixedSize(horizontal: false, vertical: true)
+                        } else if env.auth.isConfigured {
+                            TextActionButton(text: "atau masuk langsung dengan Google di Mac ini",
+                                             action: { env.signInWithGoogle() })
                         }
                     }
                     .padding(.horizontal, 12)

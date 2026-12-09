@@ -4,9 +4,34 @@ The Android app uses the Firebase Android SDK. The macOS app keeps the same
 backend contract but talks to Firebase over its documented REST APIs, because
 the Firebase Apple SDK is not vendored in this repository.
 
+## Sign-in on macOS: pairing via phone browser (primary)
+
+The Android app is **not** modified for this. Instead:
+
+1. macOS creates a node `/pairing/{code}` in Realtime Database (`status: "pending"`,
+   `expiresAt` = now + 5 minutes) and shows a QR code containing
+   `mynote-pair:{code}`. The code is 32 random bytes (base64url, 43 chars) —
+   it is the only secret needed to read/write that one node.
+2. The phone browser pairing page (separate next step, not yet implemented)
+   confirms the Google account and writes `status: "claimed"`, `googleIdToken`,
+   `claimedUid`, and `email` into the same node.
+3. macOS polls the node unauthenticated, exchanges the Google ID token itself
+   via `signInWithIdp` (so macOS gets **its own** Firebase refresh token in the
+   Keychain, not the phone's), verifies the returned uid matches `claimedUid`,
+   then deletes the pairing node so the token cannot be replayed.
+
+macOS therefore needs **no** Google OAuth Desktop client and no client secret
+for the primary path — only `FirebaseAPIKey` + `FirebaseDatabaseURL`, both of
+which are already filled in `Info.plist` (the API key is the same public web
+key already committed in the Android `google-services.json`). The still-present
+direct OAuth flow below is only a fallback when its keys are configured.
+
 ## What is already implemented
 
-- Google OAuth 2.0 with PKCE and a loopback redirect (`ASWebAuthenticationSession`).
+- Device pairing (above): QR generation + polling + token exchange in
+  `AuthManager` (`startPairing`/`fetchPairing`/`completePairing`), QR modal in
+  `DevicePairingModal`. The phone-browser claim page is the remaining piece.
+- Google OAuth 2.0 with PKCE and a loopback redirect (`ASWebAuthenticationSession`) — fallback.
 - Firebase Auth via `identitytoolkit.googleapis.com` (`signInWithIdp`, Google provider).
 - Token refresh via `securetoken.googleapis.com`; refresh token stored in the macOS Keychain.
 - Realtime Database sync via REST (`GET`/`PATCH`/`DELETE` on `/users/{uid}.json`)
@@ -41,10 +66,27 @@ In Firebase Console:
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
       }
+    },
+    "pairing": {
+      "$code": {
+        ".read": true,
+        ".write": true,
+        ".validate": "!newData.exists() || (newData.hasChildren(['status', 'expiresAt', 'createdAt']) && newData.child('status').isString() && newData.child('expiresAt').isNumber())",
+        "googleIdToken": {
+          ".validate": "auth != null"
+        }
+      }
     }
   }
 }
 ```
+
+The `pairing` node is intentionally open: the 43-char random code in the QR is
+the capability (like a password-reset link), each node lives 5 minutes and is
+deleted after one use, and the `googleIdToken` field can only be written by a
+signed-in user. **You must publish these updated rules in the Firebase Console
+for pairing to work** — code changes alone cannot deploy rules. Without them,
+macOS shows "database menolak akses (401/403)" when creating a pairing code.
 
 Without these values the app still runs fully in local mode; the account section
 says that sign-in is not configured and never fakes a login.

@@ -32,6 +32,12 @@ struct AuthConfiguration {
         !googleClientID.isEmpty && !firebaseAPIKey.isEmpty
     }
 
+    /// Pairing via HP hanya butuh API key Firebase + URL database:
+    /// browser HP yang memegang login Google, Mac tidak butuh OAuth client sendiri.
+    var isPairingConfigured: Bool {
+        !firebaseAPIKey.isEmpty && !firebaseDatabaseURL.isEmpty
+    }
+
     static func load(bundle: Bundle = .main, defaults: UserDefaults = .standard) -> AuthConfiguration {
         func value(_ key: String) -> String {
             if let override = defaults.string(forKey: "config.\(key)"), !override.isEmpty { return override }
@@ -45,6 +51,109 @@ struct AuthConfiguration {
                 ? "https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app"
                 : value("FirebaseDatabaseURL")
         )
+    }
+}
+
+/* ============================================================
+   Device pairing (Cara 1): Mac menampilkan QR, HP mengonfirmasi
+   lewat halaman pairing di browser HP (app Android tidak diubah).
+   HP menulis Google ID token sekali pakai ke /pairing/{code} di
+   Realtime Database, Mac menukarnya sendiri ke Firebase
+   (signInWithIdp) sehingga Mac memegang refresh token-nya sendiri
+   di Keychain.
+
+   Node pairing adalah capability URL: kodenya 32 byte acak
+   (base64url, 43 karakter), berlaku 5 menit, sekali pakai lalu
+   dihapus Mac. Lihat rules di docs/FIREBASE_CONFIG_MACOS.md.
+   Halaman pairing browser (sisi HP) adalah tahap berikutnya —
+   di Mac ini hanya menunggu node tersebut terisi.
+   ============================================================ */
+
+struct PairingSession: Equatable {
+    var code: String
+    var expiresAt: Int64
+    var payload: String { PairingCodec.payload(code: code) }
+}
+
+struct PairingNode: Equatable {
+    var status: String
+    var expiresAt: Int64
+    var createdAt: Int64
+    var device: String?
+    var googleIdToken: String?
+    var claimedUid: String?
+    var email: String?
+}
+
+enum PairingPoll: Equatable {
+    case pending(PairingNode)
+    case claimed(PairingNode)
+    case expired
+    case gone
+}
+
+/// Semua logika pairing yang murni (tanpa jaringan) — mudah dites.
+enum PairingCodec {
+    static let payloadPrefix = "mynote-pair:"
+    static let codeLength = 43 // base64url dari 32 byte acak
+    static let ttlMs: Int64 = 5 * 60 * 1000
+
+    static func makeCode() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw AuthError.message("Gagal membuat kode pairing")
+        }
+        return Data(bytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    static func payload(code: String) -> String { payloadPrefix + code }
+
+    /// Terima isi QR ("mynote-pair:<code>") atau kode polos hasil tempel manual.
+    static func code(fromPayload raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix(payloadPrefix) {
+            text = String(text.dropFirst(payloadPrefix.count))
+        }
+        guard text.count == codeLength,
+              text.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
+        else { return nil }
+        return text
+    }
+
+    static func parseNode(data: Data) -> PairingNode? {
+        let text = String(data: data, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !text.isEmpty, text != "null",
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let status = obj["status"] as? String,
+              let expiresAt = number(obj["expiresAt"])
+        else { return nil }
+        return PairingNode(status: status,
+                           expiresAt: expiresAt,
+                           createdAt: number(obj["createdAt"]) ?? 0,
+                           device: obj["device"] as? String,
+                           googleIdToken: obj["googleIdToken"] as? String,
+                           claimedUid: obj["claimedUid"] as? String,
+                           email: obj["email"] as? String)
+    }
+
+    static func classify(node: PairingNode?, nowMs: Int64) -> PairingPoll {
+        guard let node = node else { return .gone }
+        // Klaim dicek lebih dulu: HP hanya menulis token setelah memeriksa
+        // kedaluwarsa, dan token Google sendiri masih berlaku 1 jam.
+        if node.status == "claimed",
+           let token = node.googleIdToken, !token.isEmpty {
+            return .claimed(node)
+        }
+        if nowMs > node.expiresAt { return .expired }
+        return .pending(node)
+    }
+
+    private static func number(_ value: Any?) -> Int64? {
+        (value as? NSNumber)?.int64Value
     }
 }
 
@@ -234,6 +343,94 @@ final class AuthManager: NSObject, ObservableObject {
         Keychain.save(tokens.refreshToken, account: Keys.refreshToken)
         defaults.set(tokens.email, forKey: Keys.email)
         user = AccountUser(uid: tokens.uid, email: tokens.email, displayName: nil)
+    }
+
+    /* ----------------------------------------------------------
+       Pairing dengan HP (QR, konfirmasi via browser HP)
+       ---------------------------------------------------------- */
+
+    var isPairingConfigured: Bool { configuration.isPairingConfigured }
+
+    private func pairingURL(code: String) -> URL? {
+        let base = configuration.firebaseDatabaseURL.hasSuffix("/")
+            ? String(configuration.firebaseDatabaseURL.dropLast())
+            : configuration.firebaseDatabaseURL
+        let escaped = code.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? code
+        return URL(string: "\(base)/pairing/\(escaped).json")
+    }
+
+    /// Buat node pairing baru di RTDB. Belum perlu login apa pun —
+    /// node ini yang dijaga rules pairing (kode = rahasianya).
+    func startPairing() async throws -> PairingSession {
+        guard configuration.isPairingConfigured else {
+            throw AuthError.message("FirebaseAPIKey atau FirebaseDatabaseURL belum dikonfigurasi untuk pairing.")
+        }
+        guard !isSigningIn else { throw AuthError.message("Proses masuk sudah berjalan") }
+        let code = try PairingCodec.makeCode()
+        guard let url = pairingURL(code: code) else {
+            throw AuthError.message("URL pairing tidak valid")
+        }
+        let now = nowMs()
+        let body: [String: Any] = [
+            "status": "pending",
+            "createdAt": now,
+            "expiresAt": now + PairingCodec.ttlMs,
+            "device": Host.current().localizedName ?? "Mac ini",
+            "platform": "macos"
+        ]
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await session.data(for: request)
+        try pairingEnsureSuccess(response, data, fallback: "Gagal membuat kode pairing")
+        return PairingSession(code: code, expiresAt: now + PairingCodec.ttlMs)
+    }
+
+    /// Satu kali cek node pairing (tanpa token — kode adalah kuncinya).
+    func fetchPairing(code: String) async throws -> PairingPoll {
+        guard let url = pairingURL(code: code) else {
+            throw AuthError.message("URL pairing tidak valid")
+        }
+        let (data, response) = try await session.data(for: URLRequest(url: url))
+        try pairingEnsureSuccess(response, data, fallback: "Gagal memeriksa kode pairing")
+        return PairingCodec.classify(node: PairingCodec.parseNode(data: data), nowMs: nowMs())
+    }
+
+    /// Tukar ID token dari HP menjadi sesi Firebase Mac sendiri, lalu
+    /// hapus node pairing agar token tidak bisa dipakai ulang.
+    @MainActor
+    func completePairing(code: String, node: PairingNode) async throws {
+        guard !isSigningIn else { throw AuthError.message("Proses masuk sudah berjalan") }
+        guard let googleIdToken = node.googleIdToken, !googleIdToken.isEmpty else {
+            throw AuthError.message("ID token dari HP tidak ditemukan")
+        }
+        isSigningIn = true
+        defer { isSigningIn = false }
+        let tokens = try await signInToFirebase(googleIdToken: googleIdToken)
+        if let claimedUid = node.claimedUid, !claimedUid.isEmpty, claimedUid != tokens.uid {
+            throw AuthError.message("Akun yang dikonfirmasi di HP berbeda dengan akun pada token. Pairing dibatalkan.")
+        }
+        Keychain.save(tokens.refreshToken, account: Keys.refreshToken)
+        defaults.set(tokens.email, forKey: Keys.email)
+        user = AccountUser(uid: tokens.uid, email: tokens.email, displayName: nil)
+        await cancelPairing(code: code)
+    }
+
+    /// Hapus node pairing (best effort, untuk batal/kedaluwarsa/selesai).
+    func cancelPairing(code: String) async {
+        guard let url = pairingURL(code: code) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        _ = try? await session.data(for: request)
+    }
+
+    private func pairingEnsureSuccess(_ response: URLResponse, _ data: Data, fallback: String) throws {
+        guard let http = response as? HTTPURLResponse else { return }
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw AuthError.message("\(fallback): database menolak akses (\(http.statusCode)). Publish dulu rules RTDB yang memuat node \"pairing\" (lihat docs/FIREBASE_CONFIG_MACOS.md).")
+        }
+        try Self.ensureSuccess(response, data, fallback: fallback)
     }
 
     func signOut() {

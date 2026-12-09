@@ -41,7 +41,7 @@ struct DevicePairingModal: View {
                  onClose: { env.closeModal() },
                  footer: { footerContent }) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("1. Pindai QR di bawah dengan kamera HP (halaman pairing di browser HP).\n2. Masuk dan konfirmasi akun Google-mu di halaman tersebut.\n3. Halaman ini tertutup sendiri bila berhasil. Kode berlaku 5 menit dan hanya bisa dipakai sekali.")
+                Text("1. Pindai QR di bawah dengan kamera HP — halaman pairing terbuka di browser.\n2. Masuk dan konfirmasi akun Google-mu di halaman tersebut. Bila QR lama, pindai dari halaman pairing yang sama.\n3. Halaman ini tertutup sendiri bila berhasil. Kode berlaku 5 menit dan hanya bisa dipakai sekali.")
                     .font(.system(size: 12))
                     .foregroundStyle(c.text2)
                     .fixedSize(horizontal: false, vertical: true)

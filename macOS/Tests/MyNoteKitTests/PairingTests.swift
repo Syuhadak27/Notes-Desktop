@@ -14,6 +14,9 @@ final class PairingCodecTests: XCTestCase {
     func testPayloadRoundTrip() throws {
         let code = try PairingCodec.makeCode()
         XCTAssertEqual(PairingCodec.code(fromPayload: PairingCodec.payload(code: code)), code)
+        XCTAssertTrue(PairingCodec.payload(code: code).hasPrefix("https://syuhadak27.github.io/Notes-Desktop/pairing.html?code="))
+        XCTAssertEqual(PairingCodec.code(fromPayload: "mynote-pair:\(code)"), code) // payload app lama
+        XCTAssertEqual(PairingCodec.code(fromPayload: "https://example.com/p?x=1&code=\(code)&lagi=2"), code)
         XCTAssertEqual(PairingCodec.code(fromPayload: "  \(code)\n"), code)
         XCTAssertNil(PairingCodec.code(fromPayload: "mynote-pair:terlalu-pendek"))
         XCTAssertNil(PairingCodec.code(fromPayload: String(repeating: "a", count: 42) + "/"))

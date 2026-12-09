@@ -12,9 +12,13 @@ The Android app is **not** modified for this. Instead:
    `expiresAt` = now + 5 minutes) and shows a QR code containing
    `mynote-pair:{code}`. The code is 32 random bytes (base64url, 43 chars) —
    it is the only secret needed to read/write that one node.
-2. The phone browser pairing page (separate next step, not yet implemented)
-   confirms the Google account and writes `status: "claimed"`, `googleIdToken`,
-   `claimedUid`, and `email` into the same node.
+2. The phone browser pairing page (`docs/pairing.html`, served by GitHub Pages)
+   scans the QR with the browser camera (or reads `?code=` from the QR URL),
+   confirms the Google account via Firebase web auth, and writes
+   `status: "claimed"`, `googleIdToken`, `claimedUid`, and `email` into the
+   same node. One-time hosting setup: enable GitHub Pages (repo Settings →
+   Pages → branch `main`, folder `/docs`) and add `syuhadak27.github.io` under
+   Firebase Console → Authentication → Settings → Authorized domains.
 3. macOS polls the node unauthenticated, exchanges the Google ID token itself
    via `signInWithIdp` (so macOS gets **its own** Firebase refresh token in the
    Keychain, not the phone's), verifies the returned uid matches `claimedUid`,
@@ -30,7 +34,8 @@ direct OAuth flow below is only a fallback when its keys are configured.
 
 - Device pairing (above): QR generation + polling + token exchange in
   `AuthManager` (`startPairing`/`fetchPairing`/`completePairing`), QR modal in
-  `DevicePairingModal`. The phone-browser claim page is the remaining piece.
+  `DevicePairingModal`, and the phone-browser claim page at `docs/pairing.html`
+  (QR + `?code=` URL both accepted; old `mynote-pair:` payloads also accepted).
 - Google OAuth 2.0 with PKCE and a loopback redirect (`ASWebAuthenticationSession`) — fallback.
 - Firebase Auth via `identitytoolkit.googleapis.com` (`signInWithIdp`, Google provider).
 - Token refresh via `securetoken.googleapis.com`; refresh token stored in the macOS Keychain.

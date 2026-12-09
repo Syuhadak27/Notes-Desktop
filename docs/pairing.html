@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hubungkan Catatan Desktop</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #f6f7f9; color: #1a1d23; }
+  main { max-width: 430px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  p.sub { color: #5b6270; font-size: 14px; margin: 0 0 18px; }
+  .card { background: #fff; border: 1px solid #e3e6ec; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  button { width: 100%; border: 0; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button.primary { background: #4f6bed; color: #fff; }
+  button.secondary { background: #eef0f5; color: #1a1d23; }
+  button:disabled { opacity: .45; cursor: default; }
+  input { width: 100%; box-sizing: border-box; border: 1px solid #ccd1dc; border-radius: 10px; padding: 11px; font-size: 13px; margin-bottom: 10px; }
+  #reader { width: 100%; margin-top: 10px; border-radius: 10px; overflow: hidden; }
+  #reader video { border-radius: 10px; }
+  .msg { font-size: 14px; margin-top: 12px; word-break: break-word; }
+  .ok { color: #137333; } .err { color: #b3261e; } .muted { color: #5b6270; font-size: 13px; }
+  .stepnum { display: inline-block; background: #e3e8fd; color: #2f49c9; border-radius: 999px; width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 12px; font-weight: 700; margin-right: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hubungkan Catatan Desktop</h1>
+  <p class="sub">Masuk dengan akun Google yang sama seperti di HP, desktop akan terhubung otomatis.</p>
+
+  <div class="card">
+    <div><span class="stepnum">1</span><strong>Pindai QR di desktop</strong></div>
+    <div id="reader"></div>
+    <button id="scanBtn" class="secondary" type="button">Mulai pindai QR dengan kamera</button>
+    <p class="muted">atau tempel kode:</p>
+    <input id="codeInput" type="text" placeholder="kode pairing dari desktop" autocomplete="off">
+    <button id="useCodeBtn" class="secondary" type="button">Pakai kode ini</button>
+    <div id="codeInfo" class="msg muted"></div>
+  </div>
+
+  <div class="card">
+    <div><span class="stepnum">2</span><strong>Masuk Google &amp; hubungkan</strong></div>
+    <p class="muted">Kode pairing hanya berlaku 5 menit dan sekali pakai.</p>
+    <button id="loginBtn" class="primary" type="button">Masuk dengan Google</button>
+    <div id="status" class="msg"></div>
+  </div>
+
+  <div class="card muted">
+    Halaman ini hanya menulis ID token Google sekali pakai ke node pairing di database milikmu,
+    lalu Mac menukarnya menjadi sesinya sendiri dan node itu dihapus. Kata sandi tidak pernah
+    dibagikan ke halaman ini.
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  var DB_URL = "https://mynotes-30b82-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var LS_KEY = "mynotePairingCode";
+  var code = null;
+  var scanner = null;
+  var busy = false;
+
+  var codeInfo = document.getElementById("codeInfo");
+  var statusEl = document.getElementById("status");
+  var loginBtn = document.getElementById("loginBtn");
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text || "";
+    statusEl.className = "msg " + (cls || "");
+  }
+  function shortCode(c) { return c ? c.slice(0, 6) + "…" + c.slice(-4) : ""; }
+
+  function extractCode(text) {
+    if (!text) return null;
+    var t = String(text).trim();
+    var m = t.match(/[?&]code=([A-Za-z0-9_-]{43})/);
+    if (m) return m[1];
+    if (t.indexOf("mynote-pair:") === 0) t = t.slice("mynote-pair:".length);
+    return /^[A-Za-z0-9_-]{43}$/.test(t) ? t : null;
+  }
+
+  function setCode(c, source) {
+    code = c;
+    try { localStorage.setItem(LS_KEY, c); } catch (e) {}
+    codeInfo.textContent = "Kode diterima (" + source + "): " + shortCode(c);
+    loginBtn.disabled = false;
+  }
+
+  // Kode dari URL QR (?code=...) atau dari percobaan sebelumnya (setelah redirect login).
+  var fromUrl = extractCode(new URLSearchParams(location.search).get("code") || "");
+  if (fromUrl) setCode(fromUrl, "dari QR");
+  else {
+    try {
+      var saved = extractCode(localStorage.getItem(LS_KEY) || "");
+      if (saved) setCode(saved, "tersimpan");
+    } catch (e) {}
+  }
+  loginBtn.disabled = !code;
+
+  // --- Firebase ---
+  firebase.initializeApp({
+    apiKey: "AIzaSyByqm3h5oGDxc1Rt_IDxLygqL2rWROmt_k",
+    authDomain: "mynotes-30b82.firebaseapp.com",
+    databaseURL: DB_URL,
+    projectId: "mynotes-30b82"
+  });
+  var auth = firebase.auth();
+  var provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+
+  function friendlyError(err) {
+    var codeErr = (err && err.code) || "";
+    if (codeErr === "auth/unauthorized-domain") {
+      return "Domain halaman ini (" + location.hostname + ") belum diizinkan Firebase. Tambahkan di Firebase Console → Authentication → Settings → Authorized domains.";
+    }
+    if (codeErr === "auth/popup-closed-by-user" || codeErr === "auth/cancelled-popup-request") {
+      return "Popup login ditutup. Coba tekan tombol lagi.";
+    }
+    return (err && err.message) ? err.message : String(err);
+  }
+
+  function handleSignedIn(result) {
+    var credential = firebase.auth.GoogleAuthProvider.credentialFromResult(result);
+    if (!credential || !credential.idToken) {
+      setStatus("Token Google tidak diterima dari Firebase. Coba lagi.", "err");
+      return Promise.resolve();
+    }
+    var user = result.user;
+    setStatus("Masuk sebagai " + (user.email || "") + " — menghubungkan desktop…", "");
+    return user.getIdToken().then(function (fbToken) {
+      var body = {
+        status: "claimed",
+        googleIdToken: credential.idToken,
+        claimedUid: user.uid,
+        claimedAt: Date.now(),
+        email: user.email || ""
+      };
+      return fetch(DB_URL + "/pairing/" + encodeURIComponent(code) + ".json?auth=" + encodeURIComponent(fbToken), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    }).then(function (resp) {
+      if (!resp.ok) {
+        return resp.text().then(function (t) {
+          setStatus("Database menolak menghubungkan (" + resp.status + "): " + t, "err");
+        });
+      }
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      setStatus("✅ Desktop terhubung! Kembali ke aplikasi Catatan di Mac — login akan selesai sendiri.", "ok");
+      loginBtn.disabled = true;
+    }).catch(function (err) {
+      setStatus("Gagal menghubungkan: " + friendlyError(err), "err");
+    });
+  }
+
+  // Hasil redirect (jalur popup yang diblokir browser HP).
+  auth.getRedirectResult().then(function (result) {
+    if (result && result.credential) return handleSignedIn(result);
+  }).catch(function (err) {
+    if (err && err.code && err.code !== "auth/credential-already-in-use") {
+      setStatus("Login gagal: " + friendlyError(err), "err");
+    }
+  });
+
+  loginBtn.addEventListener("click", function () {
+    if (!code) { setStatus("Pindai QR atau tempel kode pairing dulu.", "err"); return; }
+    if (busy) return;
+    busy = true;
+    loginBtn.disabled = true;
+    setStatus("Membuka login Google…", "");
+    auth.signInWithPopup(provider).then(function (result) {
+      busy = false;
+      return handleSignedIn(result);
+    }).catch(function (err) {
+      // Popup sering diblokir di browser HP — lanjutkan lewat redirect penuh.
+      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment" || err.code === "auth/web-storage-unsupported")) {
+        setStatus("Popup terblokir di browser ini, melanjutkan lewat redirect…", "");
+        auth.signInWithRedirect(provider);
+        return;
+      }
+      busy = false;
+      loginBtn.disabled = !code;
+      setStatus("Login gagal: " + friendlyError(err), "err");
+    });
+  });
+
+  // --- Scanner QR (kamera browser) ---
+  var scanBtn = document.getElementById("scanBtn");
+  scanBtn.addEventListener("click", function () {
+    if (typeof Html5Qrcode === "undefined") {
+      setStatus("Library pemindai QR gagal dimuat. Periksa internet, atau tempel kode manual.", "err");
+      return;
+    }
+    scanBtn.disabled = true;
+    setStatus("Meminta izin kamera…", "");
+    scanner = new Html5Qrcode("reader");
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 250 },
+      function (decodedText) {
+        var found = extractCode(decodedText);
+        scanner.stop().catch(function () {});
+        scanBtn.disabled = false;
+        if (found) {
+          setCode(found, "dari kamera");
+          setStatus("QR terbaca. Tekan “Masuk dengan Google” untuk melanjutkan.", "ok");
+        } else {
+          setStatus("QR terbaca tapi bukan kode pairing Catatan.", "err");
+        }
+      },
+      function () { /* frame belum berisi QR — abaikan */ }
+    ).catch(function (err) {
+      scanBtn.disabled = false;
+      setStatus("Kamera tidak tersedia/ditolak: " + err + ". Izinkan kamera di browser, atau tempel kode manual.", "err");
+    });
+  });
+
+  document.getElementById("useCodeBtn").addEventListener("click", function () {
+    var found = extractCode(document.getElementById("codeInput").value);
+    if (found) {
+      setCode(found, "manual");
+      setStatus("Kode diterima. Tekan “Masuk dengan Google”.", "ok");
+    } else {
+      setStatus("Kode tidak dikenali. Pastikan 43 karakter dari QR desktop.", "err");
+    }
+  });
+})();
+</script>
+</body>
+</html>

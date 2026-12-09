@@ -95,6 +95,11 @@ enum PairingPoll: Equatable {
 /// Semua logika pairing yang murni (tanpa jaringan) — mudah dites.
 enum PairingCodec {
     static let payloadPrefix = "mynote-pair:"
+    /// Halaman pairing browser (GitHub Pages dari docs/pairing.html).
+    /// QR berisi URL ini + ?code=… agar sekali pindai kamera HP langsung
+    /// membuka halaman pairing; halaman yang sama juga bisa memindai
+    /// payload "mynote-pair:…" dari app versi lama.
+    static let pairingURLPrefix = "https://syuhadak27.github.io/Notes-Desktop/pairing.html?code="
     static let codeLength = 43 // base64url dari 32 byte acak
     static let ttlMs: Int64 = 5 * 60 * 1000
 
@@ -109,12 +114,15 @@ enum PairingCodec {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    static func payload(code: String) -> String { payloadPrefix + code }
+    static func payload(code: String) -> String { pairingURLPrefix + code }
 
-    /// Terima isi QR ("mynote-pair:<code>") atau kode polos hasil tempel manual.
+    /// Terima URL pairing (?code=…), payload lama ("mynote-pair:<code>"),
+    /// atau kode polos hasil tempel manual.
     static func code(fromPayload raw: String) -> String? {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix(payloadPrefix) {
+        if let range = text.range(of: "?code=") ?? text.range(of: "&code=") {
+            text = String(text[range.upperBound...].split(separator: "&").first ?? "")
+        } else if text.hasPrefix(payloadPrefix) {
             text = String(text.dropFirst(payloadPrefix.count))
         }
         guard text.count == codeLength,

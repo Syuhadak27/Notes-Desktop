@@ -17,8 +17,12 @@ The Android app is **not** modified for this. Instead:
    confirms the Google account via Firebase web auth, and writes
    `status: "claimed"`, `googleIdToken`, `claimedUid`, and `email` into the
    same node. One-time hosting setup: enable GitHub Pages (repo Settings →
-   Pages → branch `main`, folder `/docs`) and add `syuhadak27.github.io` under
-   Firebase Console → Authentication → Settings → Authorized domains.
+   Pages → branch `main`, folder `/docs`), add `syuhadak27.github.io` under
+   Firebase Console → Authentication → Settings → Authorized domains, **and**
+   add `https://syuhadak27.github.io` under Google Cloud Console (project
+   `mynotes-30b82` → APIs & Services → Credentials → the Web OAuth client
+   `869732787640-7344plh…` → Authorized JavaScript origins) — without it GIS
+   fails with `unregistered_origin` and no Google token is returned.
 3. macOS polls the node unauthenticated, exchanges the Google ID token itself
    via `signInWithIdp` (so macOS gets **its own** Firebase refresh token in the
    Keychain, not the phone's), verifies the returned uid matches `claimedUid`,

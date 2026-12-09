@@ -144,7 +144,11 @@
       });
       google.accounts.id.prompt(function (moment) {
         if (moment.isNotDisplayed && moment.isNotDisplayed()) {
-          reject(new Error("prompt Google tidak tampil (" + (moment.getNotDisplayedReason ? moment.getNotDisplayedReason() : "browser") + ")"));
+          var reason = moment.getNotDisplayedReason ? moment.getNotDisplayedReason() : "browser";
+          var hint = reason === "unregistered_origin"
+            ? " — origin " + location.origin + " belum terdaftar. Tambahkan di Google Cloud Console: APIs & Services → Credentials → OAuth 2.0 Web client → Authorized JavaScript origins → " + location.origin
+            : "";
+          reject(new Error("prompt Google tidak tampil (" + reason + ")" + hint));
         } else if (moment.isSkippedMoment && moment.isSkippedMoment()) {
           reject(new Error("prompt Google dilewati (" + (moment.getSkippedReason ? moment.getSkippedReason() : "browser") + ")"));
         }

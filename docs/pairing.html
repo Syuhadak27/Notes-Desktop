@@ -51,6 +51,7 @@
   </div>
 </main>
 
+<script src="https://accounts.google.com/gsi/client"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -121,22 +122,46 @@
     return (err && err.message) ? err.message : String(err);
   }
 
-  function handleSignedIn(result) {
-    var credential = firebase.auth.GoogleAuthProvider.credentialFromResult(result);
-    if (!credential || !credential.idToken) {
-      setStatus("Token Google tidak diterima dari Firebase. Coba lagi.", "err");
-      return Promise.resolve();
-    }
-    var user = result.user;
-    setStatus("Masuk sebagai " + (user.email || "") + " — menghubungkan desktop…", "");
+  // --- Google Identity Services: minta Google ID token langsung ---
+  // Alur redirect Firebase di browser HP sering kembali tanpa Google
+  // credential (credentialFromResult kosong), jadi token diminta lewat
+  // GIS — token yang sama seperti dari Credential Manager di Android.
+  var WEB_CLIENT_ID = "869732787640-7344plhfpbitl0qkpk4ociaf9vo682um.apps.googleusercontent.com";
+  function requestGoogleTokenGIS() {
+    return new Promise(function (resolve, reject) {
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        reject(new Error("library Google (GIS) gagal dimuat — periksa internet"));
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: WEB_CLIENT_ID,
+        auto_select: false,
+        use_fedcm_for_prompt: true,
+        callback: function (resp) {
+          if (resp && resp.credential) resolve(resp.credential);
+          else reject(new Error("Google tidak mengembalikan credential"));
+        }
+      });
+      google.accounts.id.prompt(function (moment) {
+        if (moment.isNotDisplayed && moment.isNotDisplayed()) {
+          reject(new Error("prompt Google tidak tampil (" + (moment.getNotDisplayedReason ? moment.getNotDisplayedReason() : "browser") + ")"));
+        } else if (moment.isSkippedMoment && moment.isSkippedMoment()) {
+          reject(new Error("prompt Google dilewati (" + (moment.getSkippedReason ? moment.getSkippedReason() : "browser") + ")"));
+        }
+      });
+    });
+  }
+
+  function writePairingNode(googleIdToken, user) {
+    setStatus("Token Google diterima — masuk sebagai " + (user.email || "") + ", menulis ke database…", "");
+    var body = {
+      status: "claimed",
+      googleIdToken: googleIdToken,
+      claimedUid: user.uid,
+      claimedAt: Date.now(),
+      email: user.email || ""
+    };
     return user.getIdToken().then(function (fbToken) {
-      var body = {
-        status: "claimed",
-        googleIdToken: credential.idToken,
-        claimedUid: user.uid,
-        claimedAt: Date.now(),
-        email: user.email || ""
-      };
       return fetch(DB_URL + "/pairing/" + encodeURIComponent(code) + ".json?auth=" + encodeURIComponent(fbToken), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -156,6 +181,26 @@
     });
   }
 
+  function completeWithGoogleToken(googleIdToken) {
+    setStatus("Token Google diterima — masuk ke Firebase…", "");
+    return auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(googleIdToken))
+      .then(function (result) { return writePairingNode(googleIdToken, result.user); });
+  }
+
+  function handleSignedIn(result) {
+    var credential = firebase.auth.GoogleAuthProvider.credentialFromResult(result);
+    if (credential && credential.idToken) {
+      return writePairingNode(credential.idToken, result.user);
+    }
+    // Redirect/popup tanpa Google credential: minta langsung via GIS.
+    setStatus("Firebase tidak mengembalikan token Google (umum di browser HP) — meminta token langsung ke Google…", "");
+    return requestGoogleTokenGIS().then(function (tok) {
+      return writePairingNode(tok, result.user);
+    }).catch(function (err) {
+      setStatus("Token Google tidak diterima: " + err.message + ". Coba lagi, atau buka halaman ini di browser Chrome (bukan browser di dalam aplikasi lain).", "err");
+    });
+  }
+
   // Hasil redirect (jalur popup yang diblokir browser HP).
   auth.getRedirectResult().then(function (result) {
     if (result && result.credential) return handleSignedIn(result);
@@ -170,20 +215,28 @@
     if (busy) return;
     busy = true;
     loginBtn.disabled = true;
-    setStatus("Membuka login Google…", "");
-    auth.signInWithPopup(provider).then(function (result) {
+    setStatus("Meminta token Google…", "");
+    // Jalur utama: GIS (paling tahan di browser HP). Popup Firebase jadi cadangan.
+    requestGoogleTokenGIS().then(function (tok) {
       busy = false;
-      return handleSignedIn(result);
-    }).catch(function (err) {
-      // Popup sering diblokir di browser HP — lanjutkan lewat redirect penuh.
-      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment" || err.code === "auth/web-storage-unsupported")) {
-        setStatus("Popup terblokir di browser ini, melanjutkan lewat redirect…", "");
-        auth.signInWithRedirect(provider);
-        return;
-      }
-      busy = false;
-      loginBtn.disabled = !code;
-      setStatus("Login gagal: " + friendlyError(err), "err");
+      return completeWithGoogleToken(tok);
+    }).catch(function (gisErr) {
+      setStatus("Jalur langsung gagal (" + gisErr.message + "), mencoba popup Firebase…", "");
+      auth.signInWithPopup(provider).then(function (result) {
+        busy = false;
+        return handleSignedIn(result);
+      }).catch(function (err) {
+        // Popup sering diblokir di browser HP — lanjutkan lewat redirect penuh.
+        // Hasil redirect ditangani getRedirectResult + fallback GIS di atas.
+        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment" || err.code === "auth/web-storage-unsupported")) {
+          setStatus("Popup terblokir di browser ini, melanjutkan lewat redirect…", "");
+          auth.signInWithRedirect(provider);
+          return;
+        }
+        busy = false;
+        loginBtn.disabled = !code;
+        setStatus("Login gagal: " + friendlyError(err), "err");
+      });
     });
   });
 

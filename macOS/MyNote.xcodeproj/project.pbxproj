@@ -37,6 +37,7 @@
 		4238C0DCDE9D97E6C281BDD6 /* build */ = {isa = PBXBuildFile; fileRef = BFC894831E52E8E81B51DF52 /* file */; };
 		257C1B0DD21CC5C63A07D023 /* build */ = {isa = PBXBuildFile; fileRef = 6A90D8DA524DE17F7CC4A0EC /* file */; };
 		7C74AA6075B0383FF81763EF /* build */ = {isa = PBXBuildFile; fileRef = F6022CCE1B28F670E4BF1F73 /* file */; };
+		8661764C751187B6D30C0F61 /* build */ = {isa = PBXBuildFile; fileRef = 953471CBC500E9DB3FE26C40 /* file */; };
 		118C20335B18D661D2B6BA4C /* build */ = {isa = PBXBuildFile; fileRef = 115E5C4BF24DDCCD3EBA1142 /* file */; };
 		573B1BFDF96355E51AA5C0DB /* build */ = {isa = PBXBuildFile; fileRef = 5DD7BBB10E6CCC444E63BC94 /* file */; };
 		3E0DDB3019C0C16F4BA3CAE2 /* build */ = {isa = PBXBuildFile; fileRef = A797B5C94814FB35EAA3CE35 /* file */; };
@@ -80,6 +81,7 @@
 		BFC894831E52E8E81B51DF52 /* PreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewView.swift; sourceTree = "<group>"; };
 		6A90D8DA524DE17F7CC4A0EC /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		F6022CCE1B28F670E4BF1F73 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		953471CBC500E9DB3FE26C40 /* DevicePairingModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePairingModal.swift; sourceTree = "<group>"; };
 		115E5C4BF24DDCCD3EBA1142 /* Blocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blocks.swift; sourceTree = "<group>"; };
 		5DD7BBB10E6CCC444E63BC94 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		A797B5C94814FB35EAA3CE35 /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
@@ -182,6 +184,7 @@
 				BFC894831E52E8E81B51DF52,
 				6A90D8DA524DE17F7CC4A0EC,
 				F6022CCE1B28F670E4BF1F73,
+				953471CBC500E9DB3FE26C40,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -355,6 +358,7 @@
 				4238C0DCDE9D97E6C281BDD6 /* PreviewView.swift in Sources */,
 				257C1B0DD21CC5C63A07D023 /* SearchView.swift in Sources */,
 				7C74AA6075B0383FF81763EF /* SettingsView.swift in Sources */,
+				8661764C751187B6D30C0F61 /* DevicePairingModal.swift in Sources */,
 				118C20335B18D661D2B6BA4C /* Blocks.swift in Sources */,
 				573B1BFDF96355E51AA5C0DB /* Models.swift in Sources */,
 				3E0DDB3019C0C16F4BA3CAE2 /* SyncManager.swift in Sources */,

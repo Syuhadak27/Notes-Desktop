@@ -145,9 +145,12 @@
       google.accounts.id.prompt(function (moment) {
         if (moment.isNotDisplayed && moment.isNotDisplayed()) {
           var reason = moment.getNotDisplayedReason ? moment.getNotDisplayedReason() : "browser";
-          var hint = reason === "unregistered_origin"
-            ? " — origin " + location.origin + " belum terdaftar. Tambahkan di Google Cloud Console: APIs & Services → Credentials → OAuth 2.0 Web client → Authorized JavaScript origins → " + location.origin
-            : "";
+          var hint = "";
+          if (reason === "unregistered_origin") {
+            hint = " — origin " + location.origin + " belum terdaftar. Tambahkan di Google Cloud Console: APIs & Services → Credentials → OAuth 2.0 Web client → Authorized JavaScript origins → " + location.origin;
+          } else if (reason === "opt_out_or_no_session") {
+            hint = " — browser ini belum login Google. Di Chrome yang sama, buka accounts.google.com dan login dengan akunmu dulu, lalu tekan tombol lagi di halaman ini (buat QR baru di Mac bila kode sudah kedaluwarsa). Jangan tekan lewati/opt-out pada prompt Google.";
+          }
           reject(new Error("prompt Google tidak tampil (" + reason + ")" + hint));
         } else if (moment.isSkippedMoment && moment.isSkippedMoment()) {
           reject(new Error("prompt Google dilewati (" + (moment.getSkippedReason ? moment.getSkippedReason() : "browser") + ")"));
